@@ -12,10 +12,11 @@ export default function KonvaStage({ onStageClick, onDblClick, children }) {
   const { viewport } = state;
   const stageRef = useRef(null);
   const dragStartRef = useRef(null);
-  const [stageSize, setStageSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
   // Resize handler
   useEffect(() => {
+    setStageSize({ width: window.innerWidth, height: window.innerHeight });
     const handleResize = () => {
       setStageSize({ width: window.innerWidth, height: window.innerHeight });
     };
