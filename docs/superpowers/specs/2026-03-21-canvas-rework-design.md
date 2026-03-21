@@ -141,7 +141,7 @@ Each completed measurement stored as:
   type: "line" | "polyline" | "polygon",
   points: [{ x, y }],
   visible: true,
-  value: number  // distance in cm (line/polyline) or area in m² (polygon)
+  value: number  // total path length in cm (line/polyline) or area in m² (polygon)
 }
 ```
 
@@ -200,6 +200,7 @@ Each completed measurement stored as:
 | `S` | Scale tool |
 | `Delete` / `Backspace` | Delete selection |
 | `Enter` | Finish measurement without closing |
+| `Escape` | Cancel in-progress measurement (discard active points) |
 | `0` | Reset zoom to 100% |
 
 ## Constraints & Priorities
@@ -211,7 +212,7 @@ Each completed measurement stored as:
 ## Dependencies
 
 - `konva` + `react-konva`: canvas rendering, scene graph, transformations, events
-- `pdfjs-dist`: client-side PDF parsing and rendering
+- `pdfjs-dist`: client-side PDF parsing and rendering (note: requires configuring `pdf.worker.js` for Next.js bundler)
 
 ## Migration Notes
 
