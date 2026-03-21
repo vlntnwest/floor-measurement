@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Layer } from "react-konva";
 import { useMeasurement } from "./context/MeasurementContext";
 import KonvaStage from "./components/KonvaStage";
@@ -9,7 +10,7 @@ import ActivePointsLayer from "./components/ActivePointsLayer";
 import ScaleReferenceLine from "./components/ScaleReferenceLine";
 import Toolbar from "./components/Toolbar";
 import SidePanel from "./components/SidePanel";
-import PdfPageSelector from "./components/PdfPageSelector";
+const PdfPageSelector = dynamic(() => import("./components/PdfPageSelector"), { ssr: false });
 import { distance, pathLength, polygonArea } from "./utils/geometry";
 
 let idCounter = 0;
