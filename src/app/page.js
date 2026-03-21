@@ -257,7 +257,7 @@ export default function App() {
   }, [dispatch, finishMeasurement, state.selectedId, images]);
 
   return (
-    <div ref={containerRef} style={{ width: "100vw", height: "100vh", overflow: "hidden" }}>
+    <div ref={containerRef} className="w-screen h-screen overflow-hidden bg-slate-950">
       <Toolbar onFileDrop={handleFiles} />
 
       <KonvaStage
@@ -287,10 +287,11 @@ export default function App() {
 
       {/* Scale distance input dialog */}
       {showScaleInput && (
-        <div className="pdf-modal-overlay">
-          <div className="pdf-modal">
-            <h3 style={{ marginBottom: 12 }}>Enter reference distance</h3>
-            <div style={{ display: "flex", gap: 8 }}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[200]">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 w-[360px] shadow-2xl shadow-black/60">
+            <h3 className="text-sm font-bold text-slate-100 mb-1">Reference distance</h3>
+            <p className="text-xs text-slate-400 mb-4">Enter the real-world length of the line you just drew.</p>
+            <div className="flex gap-2">
               <input
                 type="number"
                 value={scaleInput}
@@ -298,15 +299,12 @@ export default function App() {
                 placeholder="Distance in cm"
                 autoFocus
                 onKeyDown={(e) => e.key === "Enter" && confirmScale()}
-                style={{
-                  flex: 1,
-                  border: "1px solid #d1d5db",
-                  borderRadius: 6,
-                  padding: "8px 12px",
-                  fontSize: 14,
-                }}
+                className="flex-1 h-9 bg-slate-800 border border-slate-600 rounded-lg px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50"
               />
-              <button className="toolbar-btn toolbar-btn-active" onClick={confirmScale}>
+              <button
+                onClick={confirmScale}
+                className="h-9 px-4 bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold rounded-lg transition-colors shadow-md shadow-blue-500/30"
+              >
                 Set Scale
               </button>
             </div>

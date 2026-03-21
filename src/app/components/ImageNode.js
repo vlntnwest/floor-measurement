@@ -3,10 +3,13 @@ import React, { useRef, useEffect, useState } from "react";
 import { Image as KonvaImage, Transformer } from "react-konva";
 import { useMeasurement } from "../context/MeasurementContext";
 
+const CLICK_THRESHOLD = 5;
+
 export default function ImageNode({ imageData }) {
   const { state, dispatch } = useMeasurement();
   const imageRef = useRef(null);
   const transformerRef = useRef(null);
+  const mouseDownPosRef = useRef(null);
   const [image, setImage] = useState(null);
   const isSelected = state.selectedId === imageData.id;
   const isSelectTool = state.tool === "select";
@@ -26,8 +29,20 @@ export default function ImageNode({ imageData }) {
     }
   }, [isSelected, isSelectTool]);
 
+  const handleMouseDown = (e) => {
+    const pos = e.target.getStage().getPointerPosition();
+    mouseDownPosRef.current = { x: pos.x, y: pos.y };
+  };
+
   const handleSelect = (e) => {
     if (!isSelectTool) return;
+    const stage = e.target.getStage();
+    const pos = stage.getPointerPosition();
+    if (mouseDownPosRef.current) {
+      const dx = pos.x - mouseDownPosRef.current.x;
+      const dy = pos.y - mouseDownPosRef.current.y;
+      if (Math.sqrt(dx * dx + dy * dy) > CLICK_THRESHOLD) return;
+    }
     e.cancelBubble = true;
     dispatch({ type: "SELECT", payload: imageData.id });
   };
@@ -75,7 +90,8 @@ export default function ImageNode({ imageData }) {
         y={imageData.y}
         width={imageData.width}
         height={imageData.height}
-        draggable={isSelectTool}
+        draggable={isSelectTool && isSelected}
+        onMouseDown={handleMouseDown}
         onClick={handleSelect}
         onTap={handleSelect}
         onDragEnd={handleDragEnd}
