@@ -1,29 +1,326 @@
 "use client";
+import React, { useCallback, useState, useEffect, useRef } from "react";
+import { Layer } from "react-konva";
 import { useMeasurement } from "./context/MeasurementContext";
-import Header from "./components/Header";
-import UploadSection from "./components/UploadSection";
-import ControlsPanel from "./components/ControlsPanel";
-import Instructions from "./components/Instructions";
-import CanvasDisplay from "./components/CanvasDisplay";
-import "./globals.css";
+import KonvaStage from "./components/KonvaStage";
+import ImageNode from "./components/ImageNode";
+import MeasurementLayer from "./components/MeasurementLayer";
+import ActivePointsLayer from "./components/ActivePointsLayer";
+import ScaleReferenceLine from "./components/ScaleReferenceLine";
+import Toolbar from "./components/Toolbar";
+import SidePanel from "./components/SidePanel";
+import PdfPageSelector from "./components/PdfPageSelector";
+import { distance, pathLength, polygonArea } from "./utils/geometry";
+
+let idCounter = 0;
+function nextId(prefix) {
+  return `${prefix}-${++idCounter}-${Date.now()}`;
+}
 
 export default function App() {
-  const { uploadedImage } = useMeasurement();
+  const { state, dispatch } = useMeasurement();
+  const { tool, activePoints, scale, images } = state;
+  const [pdfFile, setPdfFile] = useState(null);
+  const [scaleInput, setScaleInput] = useState("");
+  const [showScaleInput, setShowScaleInput] = useState(false);
+  const containerRef = useRef(null);
+
+  // --- File import ---
+  const addImageFromDataUrl = useCallback(
+    (dataUrl, naturalW, naturalH) => {
+      // Place image at center of visible viewport
+      const vp = state.viewport;
+      const centerX = (window.innerWidth / 2 - vp.x) / vp.scaleX;
+      const centerY = (window.innerHeight / 2 - vp.y) / vp.scaleY;
+      dispatch({
+        type: "ADD_IMAGE",
+        payload: {
+          id: nextId("img"),
+          src: dataUrl,
+          x: centerX - naturalW / 2,
+          y: centerY - naturalH / 2,
+          width: naturalW,
+          height: naturalH,
+          naturalW,
+          naturalH,
+        },
+      });
+    },
+    [dispatch, state.viewport]
+  );
+
+  const handleFiles = useCallback(
+    (files) => {
+      for (const file of files) {
+        if (file.type === "application/pdf") {
+          setPdfFile(file);
+        } else if (file.type === "image/jpeg" || file.type === "image/png") {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new window.Image();
+            img.onload = () => addImageFromDataUrl(e.target.result, img.naturalWidth, img.naturalHeight);
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+    },
+    [addImageFromDataUrl]
+  );
+
+  const handlePdfPages = useCallback(
+    (pages) => {
+      for (const page of pages) {
+        addImageFromDataUrl(page.dataUrl, page.width, page.height);
+      }
+      setPdfFile(null);
+    },
+    [addImageFromDataUrl]
+  );
+
+  // --- Drag & drop from OS ---
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const handleDragOver = (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    };
+
+    const handleDrop = (e) => {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length > 0) handleFiles(files);
+    };
+
+    el.addEventListener("dragover", handleDragOver);
+    el.addEventListener("drop", handleDrop);
+    return () => {
+      el.removeEventListener("dragover", handleDragOver);
+      el.removeEventListener("drop", handleDrop);
+    };
+  }, [handleFiles]);
+
+  // --- Stage click routing ---
+  const handleStageClick = useCallback(
+    (pos, e) => {
+      if (tool === "select") {
+        // Click on empty space = deselect
+        const clickedOnEmpty = e.target === e.target.getStage();
+        if (clickedOnEmpty) dispatch({ type: "DESELECT" });
+        return;
+      }
+
+      if (tool === "scale") {
+        if (activePoints.length < 2) {
+          dispatch({ type: "ADD_ACTIVE_POINT", payload: pos });
+          if (activePoints.length === 1) {
+            // 2nd point placed, show input
+            setShowScaleInput(true);
+          }
+        }
+        return;
+      }
+
+      if (tool === "measure") {
+        if (!scale.factor) return; // Can't measure without scale
+
+        // Check for polygon closure
+        if (activePoints.length > 2) {
+          const first = activePoints[0];
+          const dist = distance(pos, first);
+          if (dist < 10 / state.viewport.scaleX) {
+            // Close polygon
+            const pts = [...activePoints];
+            const areaPx = polygonArea(pts);
+            const areaCm2 = areaPx * scale.factor * scale.factor;
+            const areaM2 = areaCm2 / 10000;
+            dispatch({
+              type: "ADD_MEASUREMENT",
+              payload: {
+                id: nextId("meas"),
+                type: "polygon",
+                points: pts,
+                visible: true,
+                value: areaM2,
+              },
+            });
+            return;
+          }
+        }
+
+        dispatch({ type: "ADD_ACTIVE_POINT", payload: pos });
+      }
+    },
+    [tool, activePoints, scale, dispatch, state.viewport.scaleX]
+  );
+
+  // --- Finish measurement (Enter / double-click) ---
+  const finishMeasurement = useCallback(() => {
+    if (tool !== "measure" || activePoints.length < 2 || !scale.factor) return;
+
+    const type = activePoints.length === 2 ? "line" : "polyline";
+    const totalDist = pathLength(activePoints) * scale.factor;
+
+    dispatch({
+      type: "ADD_MEASUREMENT",
+      payload: {
+        id: nextId("meas"),
+        type,
+        points: [...activePoints],
+        visible: true,
+        value: totalDist,
+      },
+    });
+  }, [tool, activePoints, scale, dispatch]);
+
+  // --- Scale input confirm ---
+  const confirmScale = useCallback(() => {
+    const realDist = parseFloat(scaleInput);
+    if (isNaN(realDist) || realDist <= 0 || activePoints.length !== 2) return;
+
+    const pixelDist = distance(activePoints[0], activePoints[1]);
+    const factor = realDist / pixelDist;
+
+    dispatch({
+      type: "SET_SCALE",
+      payload: {
+        points: [...activePoints],
+        realDistance: scaleInput,
+        factor,
+      },
+    });
+    // Recalculate existing measurements with new scale factor
+    dispatch({
+      type: "RECALCULATE_MEASUREMENTS",
+      recalculate: (m) => {
+        if (m.type === "polygon") {
+          const areaPx = polygonArea(m.points);
+          const areaCm2 = areaPx * factor * factor;
+          return areaCm2 / 10000;
+        } else {
+          return pathLength(m.points) * factor;
+        }
+      },
+    });
+    dispatch({ type: "CLEAR_ACTIVE_POINTS" });
+    dispatch({ type: "SET_TOOL", payload: "select" });
+    setShowScaleInput(false);
+    setScaleInput("");
+  }, [scaleInput, activePoints, dispatch]);
+
+  // --- Keyboard shortcuts ---
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Don't intercept when typing in inputs
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+      switch (e.key.toLowerCase()) {
+        case "v":
+          dispatch({ type: "SET_TOOL", payload: "select" });
+          break;
+        case "m":
+          dispatch({ type: "SET_TOOL", payload: "measure" });
+          break;
+        case "s":
+          dispatch({ type: "SET_TOOL", payload: "scale" });
+          break;
+        case "0":
+          dispatch({ type: "SET_VIEWPORT", payload: { x: 0, y: 0, scaleX: 1, scaleY: 1 } });
+          break;
+        case "enter":
+          finishMeasurement();
+          break;
+        case "escape":
+          dispatch({ type: "CLEAR_ACTIVE_POINTS" });
+          setShowScaleInput(false);
+          break;
+        case "delete":
+        case "backspace":
+          if (state.selectedId) {
+            // Check if it's an image or measurement
+            const isImage = images.some((img) => img.id === state.selectedId);
+            if (isImage) {
+              dispatch({ type: "DELETE_IMAGE", payload: state.selectedId });
+            } else {
+              dispatch({ type: "DELETE_MEASUREMENT", payload: state.selectedId });
+            }
+          }
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [dispatch, finishMeasurement, state.selectedId, images]);
+
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
-      <div className="mx-auto">
-        <div className="bg-white rounded-lg shadow-lg p-6">
-          <Header />
-          <UploadSection />
-          {uploadedImage && (
-            <>
-              <ControlsPanel />
-              <Instructions />
-              <CanvasDisplay />
-            </>
-          )}
+    <div ref={containerRef} style={{ width: "100vw", height: "100vh", overflow: "hidden" }}>
+      <Toolbar onFileDrop={handleFiles} />
+
+      <KonvaStage
+        onStageClick={handleStageClick}
+        onDblClick={finishMeasurement}
+      >
+        {/* Layer 1: Images */}
+        <Layer>
+          {images.map((img) => (
+            <ImageNode key={img.id} imageData={img} />
+          ))}
+        </Layer>
+
+        {/* Layer 2: Measurements */}
+        <Layer listening={tool === "select"}>
+          <MeasurementLayer />
+          <ScaleReferenceLine />
+        </Layer>
+
+        {/* Layer 3: Active points */}
+        <Layer listening={false}>
+          <ActivePointsLayer />
+        </Layer>
+      </KonvaStage>
+
+      <SidePanel />
+
+      {/* Scale distance input dialog */}
+      {showScaleInput && (
+        <div className="pdf-modal-overlay">
+          <div className="pdf-modal">
+            <h3 style={{ marginBottom: 12 }}>Enter reference distance</h3>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                type="number"
+                value={scaleInput}
+                onChange={(e) => setScaleInput(e.target.value)}
+                placeholder="Distance in cm"
+                autoFocus
+                onKeyDown={(e) => e.key === "Enter" && confirmScale()}
+                style={{
+                  flex: 1,
+                  border: "1px solid #d1d5db",
+                  borderRadius: 6,
+                  padding: "8px 12px",
+                  fontSize: 14,
+                }}
+              />
+              <button className="toolbar-btn toolbar-btn-active" onClick={confirmScale}>
+                Set Scale
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* PDF page selector */}
+      {pdfFile && (
+        <PdfPageSelector
+          file={pdfFile}
+          onSelect={handlePdfPages}
+          onCancel={() => setPdfFile(null)}
+        />
+      )}
     </div>
   );
 }
