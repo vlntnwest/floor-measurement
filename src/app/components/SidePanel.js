@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { Eye } from "lucide-react";
 
 export default function SidePanel() {
   const { state, dispatch } = useMeasurement();
@@ -149,7 +150,7 @@ export default function SidePanel() {
                         )}
                         title="Toggle visibility"
                       >
-                        👁
+                        <Eye size={14} />
                       </button>
                       <button
                         onClick={(e) => {
