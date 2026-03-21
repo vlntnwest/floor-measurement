@@ -7,7 +7,9 @@
       "Bash(printf '\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n')",
       "Bash(printf '\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n\\\\n')",
       "Bash(npm install:*)",
-      "Bash(printf 'y\\\\n')"
+      "Bash(printf 'y\\\\n')",
+      "Bash(git push:*)",
+      "Bash(node:*)"
     ]
   }
 }

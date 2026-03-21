@@ -1,16 +1,17 @@
 "use client";
-import React from "react";
+import React, { useState } from "react";
 import { useMeasurement } from "../context/MeasurementContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Eye } from "lucide-react";
+import { Eye, Ratio } from "lucide-react";
 
 export default function SidePanel() {
   const { state, dispatch } = useMeasurement();
   const { sidePanelOpen, scale, measurements, selectedId, images } = state;
+  const [lockAspectRatio, setLockAspectRatio] = useState(true);
 
   const selectedImage = images.find((img) => img.id === selectedId);
 
@@ -20,6 +21,17 @@ export default function SidePanel() {
     if (!selectedImage) return;
     const numValue = parseFloat(value);
     if (isNaN(numValue)) return;
+
+    if (lockAspectRatio && (prop === "width" || prop === "height")) {
+      const ratio = selectedImage.naturalW / selectedImage.naturalH;
+      if (prop === "width") {
+        dispatch({ type: "UPDATE_IMAGE", payload: { id: selectedImage.id, width: numValue, height: Math.round(numValue / ratio) } });
+      } else {
+        dispatch({ type: "UPDATE_IMAGE", payload: { id: selectedImage.id, height: numValue, width: Math.round(numValue * ratio) } });
+      }
+      return;
+    }
+
     dispatch({ type: "UPDATE_IMAGE", payload: { id: selectedImage.id, [prop]: numValue } });
   };
 
@@ -177,10 +189,10 @@ export default function SidePanel() {
                 <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-2">Image</h3>
                 <div className="bg-slate-800 rounded-lg p-3 border border-slate-700">
                   <div className="grid grid-cols-[36px_1fr] gap-x-2 gap-y-2 items-center">
-                    {["x", "y", "width", "height"].map((prop) => (
+                    {["x", "y"].map((prop) => (
                       <React.Fragment key={prop}>
                         <label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                          {prop === "width" ? "W" : prop === "height" ? "H" : prop.toUpperCase()}
+                          {prop.toUpperCase()}
                         </label>
                         <Input
                           type="number"
@@ -190,6 +202,39 @@ export default function SidePanel() {
                         />
                       </React.Fragment>
                     ))}
+                  </div>
+
+                  <div className="mt-2 flex items-center gap-2">
+                    {/* W / H inputs */}
+                    <div className="flex-1 grid grid-cols-[36px_1fr] gap-x-2 gap-y-2 items-center">
+                      {["width", "height"].map((prop) => (
+                        <React.Fragment key={prop}>
+                          <label className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                            {prop === "width" ? "W" : "H"}
+                          </label>
+                          <Input
+                            type="number"
+                            value={Math.round(selectedImage[prop])}
+                            onChange={(e) => handleImagePropChange(prop, e.target.value)}
+                            className="h-7 text-xs font-mono bg-slate-900 border-slate-600 text-slate-200 focus-visible:ring-blue-500/50 focus-visible:border-blue-500"
+                          />
+                        </React.Fragment>
+                      ))}
+                    </div>
+
+                    {/* Lock button */}
+                    <button
+                      onClick={() => setLockAspectRatio((v) => !v)}
+                      title={lockAspectRatio ? "Unlock aspect ratio" : "Lock aspect ratio"}
+                      className={cn(
+                        "w-7 h-7 flex items-center justify-center rounded border transition-colors shrink-0",
+                        lockAspectRatio
+                          ? "bg-blue-500/20 border-blue-500 text-blue-400"
+                          : "bg-slate-700 border-slate-600 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                      )}
+                    >
+                      <Ratio size={13} />
+                    </button>
                   </div>
                 </div>
               </section>

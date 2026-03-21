@@ -3,12 +3,14 @@ import React, { useState, useEffect } from "react";
 import { loadPdf, renderPageToImage } from "../utils/pdfImport";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Check } from "lucide-react";
 
 export default function PdfPageSelector({ file, onSelect, onCancel }) {
   const [numPages, setNumPages] = useState(0);
   const [selectedPages, setSelectedPages] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [pdfDoc, setPdfDoc] = useState(null);
+  const [thumbnails, setThumbnails] = useState(new Map());
 
   useEffect(() => {
     loadPdf(file).then(({ pdf, numPages }) => {
@@ -16,6 +18,14 @@ export default function PdfPageSelector({ file, onSelect, onCancel }) {
       setNumPages(numPages);
       if (numPages === 1) setSelectedPages(new Set([1]));
       setLoading(false);
+
+      // Kick off all thumbnail renders in parallel
+      for (let i = 1; i <= numPages; i++) {
+        const pageNum = i;
+        renderPageToImage(pdf, pageNum, 0.3).then(({ dataUrl }) => {
+          setThumbnails((prev) => new Map(prev).set(pageNum, dataUrl));
+        });
+      }
     });
   }, [file]);
 
@@ -48,10 +58,6 @@ export default function PdfPageSelector({ file, onSelect, onCancel }) {
     onSelect(results);
   };
 
-  const overlay = (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[200]" />
-  );
-
   if (loading) {
     return (
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[200]">
@@ -69,25 +75,48 @@ export default function PdfPageSelector({ file, onSelect, onCancel }) {
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[200]">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 w-[480px] max-w-[90vw] shadow-2xl shadow-black/60">
+      <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 w-[640px] max-w-[90vw] shadow-2xl shadow-black/60">
         <h3 className="text-sm font-bold text-slate-100 mb-1">Select pages to import</h3>
         <p className="text-xs text-slate-400 mb-4">Choose which pages to load onto the canvas.</p>
 
-        <div className="flex flex-wrap gap-2 mb-5">
+        <div className="grid grid-cols-3 gap-3 mb-5 max-h-[60vh] overflow-y-auto pr-1">
           {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => {
             const selected = selectedPages.has(pageNum);
+            const thumb = thumbnails.get(pageNum);
             return (
               <button
                 key={pageNum}
                 onClick={() => togglePage(pageNum)}
                 className={cn(
-                  "px-4 py-2 rounded-lg text-xs font-semibold border transition-all",
+                  "relative flex flex-col items-center rounded-lg border-2 overflow-hidden transition-all",
                   selected
-                    ? "bg-blue-500/20 border-blue-500 text-blue-300 shadow-md shadow-blue-500/20"
-                    : "bg-slate-800 border-slate-600 text-slate-300 hover:border-slate-500 hover:text-white"
+                    ? "border-blue-500 shadow-md shadow-blue-500/20"
+                    : "border-slate-700 hover:border-slate-500"
                 )}
               >
-                Page {pageNum}
+                {/* Thumbnail or spinner */}
+                <div className="w-full bg-slate-800 aspect-[3/4] flex items-center justify-center">
+                  {thumb ? (
+                    <img src={thumb} alt={`Page ${pageNum}`} className="w-full h-full object-contain" />
+                  ) : (
+                    <div className="w-5 h-5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+                  )}
+                </div>
+
+                {/* Page label */}
+                <div className={cn(
+                  "w-full py-1.5 text-center text-xs font-medium transition-colors",
+                  selected ? "bg-blue-500/20 text-blue-300" : "bg-slate-800 text-slate-400"
+                )}>
+                  Page {pageNum}
+                </div>
+
+                {/* Selected checkmark */}
+                {selected && (
+                  <div className="absolute top-1.5 right-1.5 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center shadow">
+                    <Check size={11} strokeWidth={3} className="text-white" />
+                  </div>
+                )}
               </button>
             );
           })}
