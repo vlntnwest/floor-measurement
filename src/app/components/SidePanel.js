@@ -49,7 +49,7 @@ export default function SidePanel() {
               </button>
             </div>
           ) : (
-            <p style={{ fontSize: 13, color: "#9ca3af" }}>
+            <p style={{ fontSize: 13, color: "#4b5563" }}>
               No scale set. Use the Scale tool to calibrate.
             </p>
           )}
@@ -59,7 +59,7 @@ export default function SidePanel() {
         <div className="side-panel-section">
           <h3>Measurements ({measurements.length})</h3>
           {measurements.length === 0 ? (
-            <p style={{ fontSize: 13, color: "#9ca3af" }}>No measurements yet.</p>
+            <p style={{ fontSize: 13, color: "#4b5563" }}>No measurements yet.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {measurements.map((m) => (
@@ -106,7 +106,7 @@ export default function SidePanel() {
             <div style={{ display: "grid", gridTemplateColumns: "40px 1fr", gap: 6, fontSize: 13 }}>
               {["x", "y", "width", "height"].map((prop) => (
                 <React.Fragment key={prop}>
-                  <label style={{ color: "#6b7280", fontWeight: 500 }}>
+                  <label style={{ color: "#4b5563", fontWeight: 500 }}>
                     {prop.charAt(0).toUpperCase()}
                   </label>
                   <input
