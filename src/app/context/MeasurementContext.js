@@ -21,6 +21,8 @@ const initialState = {
 
 // Actions that should be tracked in the undo/redo history
 const HISTORY_ACTIONS = new Set([
+  "ADD_ACTIVE_POINT",
+  "CLEAR_ACTIVE_POINTS",
   "ADD_MEASUREMENT",
   "DELETE_MEASUREMENT",
   "TOGGLE_MEASUREMENT_VISIBILITY",
