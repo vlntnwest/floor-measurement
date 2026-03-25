@@ -6,7 +6,8 @@ import { distance, midpoint } from "../utils/geometry";
 
 export default function ActivePointsLayer() {
   const { state } = useMeasurement();
-  const { activePoints, tool, scale } = state;
+  const { activePoints, tool, scale, viewport } = state;
+  const invScale = 1 / (viewport.scaleX || 1);
 
   if ((tool !== "measure" && tool !== "scale") || activePoints.length === 0) return null;
 
@@ -27,7 +28,7 @@ export default function ActivePointsLayer() {
         const mid = midpoint(activePoints[i], p);
         const dist = (distance(activePoints[i], p) * scale.factor).toFixed(1);
         return (
-          <Label key={`label-${i}`} x={mid.x + 5} y={mid.y - 15}>
+          <Label key={`label-${i}`} x={mid.x + 5} y={mid.y - 15} scaleX={invScale} scaleY={invScale}>
             <Tag fill="rgba(255,255,255,0.8)" cornerRadius={3} />
             <Text text={`${dist} cm`} fontSize={14} fontStyle="bold" fill="#000" padding={3} />
           </Label>

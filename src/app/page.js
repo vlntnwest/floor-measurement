@@ -19,7 +19,7 @@ function nextId(prefix) {
 }
 
 export default function App() {
-  const { state, dispatch } = useMeasurement();
+  const { state, dispatch, canUndo, canRedo } = useMeasurement();
   const { tool, activePoints, scale, images } = state;
   const [pdfFile, setPdfFile] = useState(null);
   const [scaleInput, setScaleInput] = useState("");
@@ -217,6 +217,22 @@ export default function App() {
       // Don't intercept when typing in inputs
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
 
+      // Undo: Ctrl+Z
+      if (e.key.toLowerCase() === "z" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        e.preventDefault();
+        if (canUndo) dispatch({ type: "UNDO" });
+        return;
+      }
+      // Redo: Ctrl+Shift+Z or Ctrl+Y
+      if (
+        ((e.key.toLowerCase() === "z" && e.shiftKey) || e.key.toLowerCase() === "y") &&
+        (e.ctrlKey || e.metaKey)
+      ) {
+        e.preventDefault();
+        if (canRedo) dispatch({ type: "REDO" });
+        return;
+      }
+
       switch (e.key.toLowerCase()) {
         case "v":
           dispatch({ type: "SET_TOOL", payload: "select" });
@@ -254,7 +270,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [dispatch, finishMeasurement, state.selectedId, images]);
+  }, [dispatch, finishMeasurement, state.selectedId, images, canUndo, canRedo]);
 
   return (
     <div ref={containerRef} className="w-screen h-screen overflow-hidden bg-slate-950">

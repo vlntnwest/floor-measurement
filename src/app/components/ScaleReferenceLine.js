@@ -5,7 +5,8 @@ import { useMeasurement } from "../context/MeasurementContext";
 
 export default function ScaleReferenceLine() {
   const { state } = useMeasurement();
-  const { scale } = state;
+  const { scale, viewport } = state;
+  const invScale = 1 / (viewport.scaleX || 1);
 
   if (!scale.factor || scale.points.length !== 2) return null;
 
@@ -23,7 +24,7 @@ export default function ScaleReferenceLine() {
       />
       <Circle x={p1.x} y={p1.y} radius={6} fill="#ef4444" stroke="#fff" strokeWidth={2} />
       <Circle x={p2.x} y={p2.y} radius={6} fill="#ef4444" stroke="#fff" strokeWidth={2} />
-      <Label x={midX + 5} y={midY - 20}>
+      <Label x={midX + 5} y={midY - 20} scaleX={invScale} scaleY={invScale}>
         <Tag fill="rgba(255,255,255,0.9)" cornerRadius={3} />
         <Text
           text={`Ref: ${scale.realDistance} cm`}

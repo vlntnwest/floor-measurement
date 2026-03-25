@@ -6,11 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Eye, Ratio } from "lucide-react";
+import { Eye, Ratio, X } from "lucide-react";
 
 export default function SidePanel() {
   const { state, dispatch } = useMeasurement();
-  const { sidePanelOpen, scale, measurements, selectedId, images } = state;
+  const { sidePanelOpen, scale, measurements, selectedId, checkedIds, images } = state;
+
+  const checkedLineMeasurements = measurements.filter(
+    (m) => checkedIds.includes(m.id) && m.type !== "polygon"
+  );
+  const checkedTotal = checkedLineMeasurements.reduce((sum, m) => sum + (m.value || 0), 0);
   const [lockAspectRatio, setLockAspectRatio] = useState(true);
 
   const selectedImage = images.find((img) => img.id === selectedId);
@@ -124,59 +129,105 @@ export default function SidePanel() {
               <p className="text-xs text-slate-500">No measurements yet.</p>
             ) : (
               <div className="space-y-1">
-                {measurements.map((m) => (
-                  <div
-                    key={m.id}
-                    onClick={() => dispatch({ type: "SELECT", payload: m.id })}
-                    className={cn(
-                      "flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer",
-                      "border transition-all",
-                      selectedId === m.id
-                        ? "bg-blue-500/10 border-blue-500/40 text-blue-300"
-                        : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-750 hover:border-slate-600"
-                    )}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={cn(
-                          "w-1.5 h-1.5 rounded-full shrink-0",
-                          m.type === "polygon" ? "bg-emerald-400" : "bg-blue-400"
-                        )}
-                      />
-                      <span className="text-xs font-mono font-semibold tabular-nums">
-                        {m.type === "polygon"
-                          ? `${scale.factor ? m.value.toFixed(2) : "—"} m²`
-                          : `${scale.factor ? m.value.toFixed(1) : "—"} cm`}
-                      </span>
+                {measurements.map((m) => {
+                  const isChecked = checkedIds.includes(m.id);
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={() => dispatch({ type: "SELECT", payload: m.id })}
+                      className={cn(
+                        "flex items-center justify-between px-2 py-2 rounded-lg cursor-pointer",
+                        "border transition-all",
+                        selectedId === m.id
+                          ? "bg-blue-500/10 border-blue-500/40 text-blue-300"
+                          : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-750 hover:border-slate-600"
+                      )}
+                    >
+                      {/* Checkbox */}
+                      {m.type !== "polygon" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: "TOGGLE_CHECK", payload: m.id });
+                          }}
+                          className={cn(
+                            "w-4 h-4 rounded border shrink-0 mr-2 flex items-center justify-center transition-colors",
+                            isChecked
+                              ? "bg-blue-500 border-blue-500 text-white"
+                              : "border-slate-600 bg-transparent hover:border-slate-400"
+                          )}
+                          title="Sélectionner pour cumul"
+                        >
+                          {isChecked && <span className="text-[9px] font-bold leading-none">✓</span>}
+                        </button>
+                      )}
+                      {m.type === "polygon" && <div className="w-4 h-4 shrink-0 mr-2" />}
+
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <div
+                          className={cn(
+                            "w-1.5 h-1.5 rounded-full shrink-0",
+                            m.type === "polygon" ? "bg-emerald-400" : "bg-blue-400"
+                          )}
+                        />
+                        <span className="text-xs font-mono font-semibold tabular-nums">
+                          {m.type === "polygon"
+                            ? `${scale.factor ? m.value.toFixed(2) : "—"} m²`
+                            : `${scale.factor ? m.value.toFixed(1) : "—"} cm`}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: "TOGGLE_MEASUREMENT_VISIBILITY", payload: m.id });
+                          }}
+                          className={cn(
+                            "w-6 h-6 flex items-center justify-center rounded text-sm transition-opacity",
+                            "hover:bg-slate-600",
+                            m.visible ? "opacity-100" : "opacity-30"
+                          )}
+                          title="Toggle visibility"
+                        >
+                          <Eye size={14} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: "DELETE_MEASUREMENT", payload: m.id });
+                          }}
+                          className="w-6 h-6 flex items-center justify-center rounded text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors font-bold text-base leading-none"
+                          title="Delete measurement"
+                        >
+                          ×
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                  );
+                })}
+
+                {/* Cumulative total */}
+                {checkedIds.length > 0 && (
+                  <div className="mt-2 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-[10px] text-blue-400 uppercase tracking-wide font-bold mb-0.5">
+                          Total ({checkedIds.length} sélectionnée{checkedIds.length > 1 ? "s" : ""})
+                        </p>
+                        <p className="text-sm font-mono font-bold text-blue-200 tabular-nums">
+                          {scale.factor ? checkedTotal.toFixed(1) : "—"} cm
+                        </p>
+                      </div>
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          dispatch({ type: "TOGGLE_MEASUREMENT_VISIBILITY", payload: m.id });
-                        }}
-                        className={cn(
-                          "w-6 h-6 flex items-center justify-center rounded text-sm transition-opacity",
-                          "hover:bg-slate-600",
-                          m.visible ? "opacity-100" : "opacity-30"
-                        )}
-                        title="Toggle visibility"
+                        onClick={() => dispatch({ type: "CLEAR_CHECKS" })}
+                        className="w-6 h-6 flex items-center justify-center rounded text-blue-400 hover:bg-blue-500/20 hover:text-blue-200 transition-colors"
+                        title="Tout décocher"
                       >
-                        <Eye size={14} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          dispatch({ type: "DELETE_MEASUREMENT", payload: m.id });
-                        }}
-                        className="w-6 h-6 flex items-center justify-center rounded text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors font-bold text-base leading-none"
-                        title="Delete measurement"
-                      >
-                        ×
+                        <X size={13} />
                       </button>
                     </div>
                   </div>
-                ))}
+                )}
               </div>
             )}
           </section>

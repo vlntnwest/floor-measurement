@@ -15,8 +15,24 @@ const initialState = {
   activePoints: [],
   tool: "select",
   selectedId: null,
+  checkedIds: [],
   sidePanelOpen: false,
 };
+
+// Actions that should be tracked in the undo/redo history
+const HISTORY_ACTIONS = new Set([
+  "ADD_MEASUREMENT",
+  "DELETE_MEASUREMENT",
+  "TOGGLE_MEASUREMENT_VISIBILITY",
+  "ADD_IMAGE",
+  "UPDATE_IMAGE",
+  "DELETE_IMAGE",
+  "SET_SCALE",
+  "CLEAR_SCALE",
+  "RECALCULATE_MEASUREMENTS",
+]);
+
+const HISTORY_LIMIT = 50;
 
 function reducer(state, action) {
   switch (action.type) {
@@ -57,6 +73,17 @@ function reducer(state, action) {
     case "CLEAR_ACTIVE_POINTS":
       return { ...state, activePoints: [] };
 
+    // Checked measurements (multi-select in panel)
+    case "TOGGLE_CHECK":
+      return {
+        ...state,
+        checkedIds: state.checkedIds.includes(action.payload)
+          ? state.checkedIds.filter((id) => id !== action.payload)
+          : [...state.checkedIds, action.payload],
+      };
+    case "CLEAR_CHECKS":
+      return { ...state, checkedIds: [] };
+
     // Measurements
     case "ADD_MEASUREMENT":
       return {
@@ -76,6 +103,7 @@ function reducer(state, action) {
         ...state,
         measurements: state.measurements.filter((m) => m.id !== action.payload),
         selectedId: state.selectedId === action.payload ? null : state.selectedId,
+        checkedIds: state.checkedIds.filter((id) => id !== action.payload),
       };
     case "RECALCULATE_MEASUREMENTS":
       return {
@@ -105,10 +133,54 @@ function reducer(state, action) {
   }
 }
 
-export function MeasurementProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+const historyInitialState = {
+  past: [],
+  present: initialState,
+  future: [],
+};
 
-  const value = { state, dispatch };
+function historyReducer(historyState, action) {
+  if (action.type === "UNDO") {
+    if (historyState.past.length === 0) return historyState;
+    const previous = historyState.past[historyState.past.length - 1];
+    return {
+      past: historyState.past.slice(0, -1),
+      present: previous,
+      future: [historyState.present, ...historyState.future],
+    };
+  }
+
+  if (action.type === "REDO") {
+    if (historyState.future.length === 0) return historyState;
+    const next = historyState.future[0];
+    return {
+      past: [...historyState.past, historyState.present],
+      present: next,
+      future: historyState.future.slice(1),
+    };
+  }
+
+  const newPresent = reducer(historyState.present, action);
+
+  if (HISTORY_ACTIONS.has(action.type)) {
+    return {
+      past: [...historyState.past.slice(-HISTORY_LIMIT + 1), historyState.present],
+      present: newPresent,
+      future: [],
+    };
+  }
+
+  return { ...historyState, present: newPresent };
+}
+
+export function MeasurementProvider({ children }) {
+  const [historyState, dispatch] = useReducer(historyReducer, historyInitialState);
+
+  const state = historyState.present;
+  const canUndo = historyState.past.length > 0;
+  const canRedo = historyState.future.length > 0;
+
+  const value = { state, dispatch, canUndo, canRedo };
 
   return (
     <MeasurementContext.Provider value={value}>
