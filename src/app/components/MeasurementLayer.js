@@ -4,19 +4,19 @@ import { Group, Line, Circle, Label, Tag, Text } from "react-konva";
 import { useMeasurement } from "../context/MeasurementContext";
 import { distance, midpoint, centroid, polygonArea, perimeter } from "../utils/geometry";
 
-function SegmentLabel({ p1, p2, scaleFactor }) {
+function SegmentLabel({ p1, p2, scaleFactor, invScale }) {
   const mid = midpoint(p1, p2);
   const dist = distance(p1, p2);
   const realDist = scaleFactor ? (dist * scaleFactor).toFixed(1) : "—";
   return (
-    <Label x={mid.x + 5} y={mid.y - 15}>
+    <Label x={mid.x + 5} y={mid.y - 15} scaleX={invScale} scaleY={invScale}>
       <Tag fill="rgba(255,255,255,0.8)" cornerRadius={3} />
       <Text text={`${realDist} cm`} fontSize={14} fontStyle="bold" fill="#000" padding={3} />
     </Label>
   );
 }
 
-function MeasurementShape({ measurement, scaleFactor, isSelected, onSelect }) {
+function MeasurementShape({ measurement, scaleFactor, invScale, isSelected, onSelect }) {
   const { points, type, visible } = measurement;
   if (!visible || points.length < 2) return null;
 
@@ -37,11 +37,11 @@ function MeasurementShape({ measurement, scaleFactor, isSelected, onSelect }) {
       ))}
       {/* Segment labels */}
       {points.slice(1).map((p, i) => (
-        <SegmentLabel key={`seg-${i}`} p1={points[i]} p2={p} scaleFactor={scaleFactor} />
+        <SegmentLabel key={`seg-${i}`} p1={points[i]} p2={p} scaleFactor={scaleFactor} invScale={invScale} />
       ))}
       {/* Closing segment label for polygons */}
       {closed && points.length > 2 && (
-        <SegmentLabel p1={points[points.length - 1]} p2={points[0]} scaleFactor={scaleFactor} />
+        <SegmentLabel p1={points[points.length - 1]} p2={points[0]} scaleFactor={scaleFactor} invScale={invScale} />
       )}
       {/* Area label for polygons */}
       {closed && scaleFactor && (() => {
@@ -51,7 +51,7 @@ function MeasurementShape({ measurement, scaleFactor, isSelected, onSelect }) {
         const areaM2 = (areaCm2 / 10000).toFixed(2);
         const perim = (perimeter(points) * scaleFactor).toFixed(1);
         return (
-          <Label x={c.x} y={c.y}>
+          <Label x={c.x} y={c.y} scaleX={invScale} scaleY={invScale}>
             <Tag fill="rgba(255,255,255,0.9)" cornerRadius={4} />
             <Text text={`${areaM2} m²\nP: ${perim} cm`} fontSize={16} fontStyle="bold" fill="#15803d" padding={5} align="center" />
           </Label>
@@ -63,7 +63,8 @@ function MeasurementShape({ measurement, scaleFactor, isSelected, onSelect }) {
 
 export default function MeasurementLayer() {
   const { state, dispatch } = useMeasurement();
-  const { measurements, scale, selectedId, tool } = state;
+  const { measurements, scale, selectedId, tool, viewport } = state;
+  const invScale = 1 / (viewport.scaleX || 1);
 
   return (
     <>
@@ -72,6 +73,7 @@ export default function MeasurementLayer() {
           key={m.id}
           measurement={m}
           scaleFactor={scale.factor}
+          invScale={invScale}
           isSelected={selectedId === m.id}
           onSelect={(e) => {
             if (tool !== "select") return;

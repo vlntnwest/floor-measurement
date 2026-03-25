@@ -12,7 +12,7 @@ const tools = [
 ];
 
 export default function Toolbar({ onFileDrop }) {
-  const { state, dispatch } = useMeasurement();
+  const { state, dispatch, canUndo, canRedo } = useMeasurement();
   const { tool, viewport } = state;
   const fileInputRef = useRef(null);
 
@@ -69,6 +69,39 @@ export default function Toolbar({ onFileDrop }) {
         onChange={handleFileChange}
         className="hidden"
       />
+
+      <Separator orientation="vertical" className="h-5 mx-1 bg-slate-700" />
+
+      <Button
+        size="sm"
+        variant="ghost"
+        className={cn(
+          "h-7 px-2.5 text-xs font-semibold rounded-full",
+          canUndo
+            ? "text-slate-300 hover:text-white hover:bg-slate-700"
+            : "text-slate-600 cursor-not-allowed"
+        )}
+        onClick={() => canUndo && dispatch({ type: "UNDO" })}
+        title="Annuler (Ctrl+Z)"
+        disabled={!canUndo}
+      >
+        ↩
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className={cn(
+          "h-7 px-2.5 text-xs font-semibold rounded-full",
+          canRedo
+            ? "text-slate-300 hover:text-white hover:bg-slate-700"
+            : "text-slate-600 cursor-not-allowed"
+        )}
+        onClick={() => canRedo && dispatch({ type: "REDO" })}
+        title="Rétablir (Ctrl+Shift+Z)"
+        disabled={!canRedo}
+      >
+        ↪
+      </Button>
 
       <Separator orientation="vertical" className="h-5 mx-1 bg-slate-700" />
 
