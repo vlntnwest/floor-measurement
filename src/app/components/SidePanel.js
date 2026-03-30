@@ -10,12 +10,17 @@ import { Eye, Ratio, X } from "lucide-react";
 
 export default function SidePanel() {
   const { state, dispatch } = useMeasurement();
-  const { sidePanelOpen, scale, measurements, selectedId, checkedIds, images } = state;
+  const { sidePanelOpen, scale, measurements, selectedId, checkedIds, checkedSurfaceIds, images } = state;
 
   const checkedLineMeasurements = measurements.filter(
     (m) => checkedIds.includes(m.id) && m.type !== "polygon"
   );
   const checkedTotal = checkedLineMeasurements.reduce((sum, m) => sum + (m.value || 0), 0);
+
+  const checkedSurfaceMeasurements = measurements.filter(
+    (m) => checkedSurfaceIds.includes(m.id) && m.type === "polygon"
+  );
+  const checkedSurfaceTotal = checkedSurfaceMeasurements.reduce((sum, m) => sum + (m.value || 0), 0);
   const [lockAspectRatio, setLockAspectRatio] = useState(true);
 
   const selectedImage = images.find((img) => img.id === selectedId);
@@ -161,7 +166,23 @@ export default function SidePanel() {
                           {isChecked && <span className="text-[9px] font-bold leading-none">✓</span>}
                         </button>
                       )}
-                      {m.type === "polygon" && <div className="w-4 h-4 shrink-0 mr-2" />}
+                      {m.type === "polygon" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: "TOGGLE_SURFACE_CHECK", payload: m.id });
+                          }}
+                          className={cn(
+                            "w-4 h-4 rounded border shrink-0 mr-2 flex items-center justify-center transition-colors",
+                            checkedSurfaceIds.includes(m.id)
+                              ? "bg-emerald-500 border-emerald-500 text-white"
+                              : "border-slate-600 bg-transparent hover:border-slate-400"
+                          )}
+                          title="Sélectionner pour cumul surfaces"
+                        >
+                          {checkedSurfaceIds.includes(m.id) && <span className="text-[9px] font-bold leading-none">✓</span>}
+                        </button>
+                      )}
 
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <div
@@ -206,13 +227,13 @@ export default function SidePanel() {
                   );
                 })}
 
-                {/* Cumulative total */}
+                {/* Cumulative length total */}
                 {checkedIds.length > 0 && (
                   <div className="mt-2 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-[10px] text-blue-400 uppercase tracking-wide font-bold mb-0.5">
-                          Total ({checkedIds.length} sélectionnée{checkedIds.length > 1 ? "s" : ""})
+                          Total longueurs ({checkedIds.length} sélectionnée{checkedIds.length > 1 ? "s" : ""})
                         </p>
                         <p className="text-sm font-mono font-bold text-blue-200 tabular-nums">
                           {scale.factor ? checkedTotal.toFixed(1) : "—"} cm
@@ -221,6 +242,29 @@ export default function SidePanel() {
                       <button
                         onClick={() => dispatch({ type: "CLEAR_CHECKS" })}
                         className="w-6 h-6 flex items-center justify-center rounded text-blue-400 hover:bg-blue-500/20 hover:text-blue-200 transition-colors"
+                        title="Tout décocher"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Cumulative surface total */}
+                {checkedSurfaceIds.length > 0 && (
+                  <div className="mt-2 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-[10px] text-emerald-400 uppercase tracking-wide font-bold mb-0.5">
+                          Total surfaces ({checkedSurfaceIds.length} sélectionnée{checkedSurfaceIds.length > 1 ? "s" : ""})
+                        </p>
+                        <p className="text-sm font-mono font-bold text-emerald-200 tabular-nums">
+                          {scale.factor ? checkedSurfaceTotal.toFixed(2) : "—"} m²
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => dispatch({ type: "CLEAR_SURFACE_CHECKS" })}
+                        className="w-6 h-6 flex items-center justify-center rounded text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-200 transition-colors"
                         title="Tout décocher"
                       >
                         <X size={13} />
