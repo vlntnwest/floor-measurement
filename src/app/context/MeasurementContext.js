@@ -16,6 +16,7 @@ const initialState = {
   tool: "select",
   selectedId: null,
   checkedIds: [],
+  checkedSurfaceIds: [],
   sidePanelOpen: false,
 };
 
@@ -86,6 +87,17 @@ function reducer(state, action) {
     case "CLEAR_CHECKS":
       return { ...state, checkedIds: [] };
 
+    // Checked surfaces (multi-select in panel)
+    case "TOGGLE_SURFACE_CHECK":
+      return {
+        ...state,
+        checkedSurfaceIds: state.checkedSurfaceIds.includes(action.payload)
+          ? state.checkedSurfaceIds.filter((id) => id !== action.payload)
+          : [...state.checkedSurfaceIds, action.payload],
+      };
+    case "CLEAR_SURFACE_CHECKS":
+      return { ...state, checkedSurfaceIds: [] };
+
     // Measurements
     case "ADD_MEASUREMENT":
       return {
@@ -106,6 +118,7 @@ function reducer(state, action) {
         measurements: state.measurements.filter((m) => m.id !== action.payload),
         selectedId: state.selectedId === action.payload ? null : state.selectedId,
         checkedIds: state.checkedIds.filter((id) => id !== action.payload),
+        checkedSurfaceIds: state.checkedSurfaceIds.filter((id) => id !== action.payload),
       };
     case "RECALCULATE_MEASUREMENTS":
       return {
